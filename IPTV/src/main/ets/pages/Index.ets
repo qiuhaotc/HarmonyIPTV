@@ -1,6 +1,6 @@
 import router from '@ohos.router';
 import picker from '@ohos.file.picker';
-import fs from '@ohos.file.fs';
+import { fileIo as fs } from '@kit.CoreFileKit';
 import util from '@ohos.util';
 import common from '@ohos.app.ability.common';
 import { Channel } from '../models/Channel';
@@ -121,11 +121,15 @@ struct Index {
       const uri = result[0];
       this.isLoading = true;
       this.loadingMsg = '读取文件...';
-      const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
-      const stat = fs.statSync(file.fd);
-      const buf = new ArrayBuffer(stat.size);
-      fs.readSync(file.fd, buf);
-      fs.closeSync(file);
+      const file: fs.File = await fs.open(uri, fs.OpenMode.READ_ONLY);
+      let buf: ArrayBuffer;
+      try {
+        const stat: fs.Stat = await fs.stat(file.fd);
+        buf = new ArrayBuffer(stat.size);
+        await fs.read(file.fd, buf);
+      } finally {
+        await fs.close(file);
+      }
       const decoder = util.TextDecoder.create('utf-8');
       const content = decoder.decodeWithStream(new Uint8Array(buf));
       const newSub = new Subscription(`sub_local_${Date.now()}`, '本地文件', uri);
